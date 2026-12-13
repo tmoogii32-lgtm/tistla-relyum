@@ -23,7 +23,13 @@ export function useTimer(seconds: number) {
     setLeft(seconds);
   }, [seconds]);
 
-  return { left, running: active, done: left === 0, started: left !== seconds, toggle, reset };
+  /** Эхнээс нь шууд эхлүүлнэ */
+  const restart = useCallback(() => {
+    setLeft(seconds);
+    setRunning(true);
+  }, [seconds]);
+
+  return { left, running: active, done: left === 0, started: left !== seconds, toggle, reset, restart };
 }
 
 export function formatTime(s: number) {

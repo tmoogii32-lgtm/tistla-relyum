@@ -3,11 +3,11 @@ export type NavGroup = { label: string; links: NavLink[] };
 
 export const NAV_LINKS: NavLink[] = [
   { href: "/", label: "Нүүр" },
-  { href: "/hotsrogdol-gej-yu", label: "Хоцрогдол гэж юу вэ" },
-  { href: "/matematik", label: "Математик" },
+  { href: "/hotsrogdol-gej-yu", label: "Хоцрогдол" },
   { href: "/onol", label: "Онол" },
   { href: "/tomyo", label: "Томьёо" },
-  { href: "/soril", label: "Сорил өгөх" },
+  { href: "/angi", label: "Анги, сорил" },
+  { href: "/soril", label: "Оношлох" },
   { href: "/daalgavar", label: "Даалгавар" },
   { href: "/interaktiv", label: "Интерактив" },
 ];
@@ -16,6 +16,7 @@ export const NAV_LINKS: NavLink[] = [
 export const NAV_TEACHER: NavGroup = {
   label: "Багшид",
   links: [
+    { href: "/matematik", label: "Математик 7 · хөтөлбөр" },
     { href: "/hotsrogdol", label: "Хоцрогдлыг тооцох" },
     { href: "/hamtyn-sambar", label: "Хамтын самбар" },
     { href: "/material", label: "Материалын сан" },
