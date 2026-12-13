@@ -27,6 +27,7 @@ export default function OnolPage() {
           <Actions>
             <Button href="/soril">Оношлох сорил өгөх</Button>
             <Button href="/tomyo">Томьёоны сан</Button>
+            <Button href="/onol-6">6-р ангийн онол</Button>
             <Button href="/daalgavar#ajillah" variant="link">
               Даалгавар бодох
             </Button>
