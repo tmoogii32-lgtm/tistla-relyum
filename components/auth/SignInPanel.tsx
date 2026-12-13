@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LoginCard, NewPasswordCard } from "@/components/hotsrogdol/TeacherAuth";
+import { StudentPanel } from "@/components/suragch/StudentPanel";
 import { signOut, useTracker } from "@/components/hotsrogdol/useTracker";
 import { BracketCard } from "@/components/ui/BracketCard";
 import { Actions, Button } from "@/components/ui/Button";
@@ -15,15 +16,16 @@ const tab = (on: boolean) =>
 
 /**
  * /nevtrekh — Багш / Админ нэвтрэх, бүртгүүлэх, нууц үг сэргээх.
- * Багш — өөрийн и-мэйл + нийтлэг нууц үг (бүртгэлгүй бол автоматаар үүснэ).
- * ?role=admin — админ таб, ?mode=up — «бүртгэл үүсгэх» гарчигтай (нэвтрэхтэй адил). Админ нууц үг сэргээх холбоосоор орвол шинэ нууц үг тохируулна.
+ * Багш — өөрийн Gmail + өөрийн нууц үг (бүртгүүлэхдээ сургуулийн бүртгэлийн код шаардана).
+ * Сурагч — багшийн олгосон кодоор. ?role=admin | student — таб, ?mode=up — бүртгүүлэх табаар нээгдэнэ. Админ нууц үг сэргээх холбоосоор орвол шинэ нууц үг тохируулна.
  */
 export function SignInPanel() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const { status, email, isAdmin, recovery } = useTracker();
-  const role = params.get("role") === "admin" ? "admin" : "teacher";
+  const r = params.get("role");
+  const role = r === "admin" ? "admin" : r === "student" ? "student" : "teacher";
 
   if (recovery) return <NewPasswordCard email={email} />;
 
@@ -37,19 +39,22 @@ export function SignInPanel() {
 
   if (status === "signedOut") {
     const mode = params.get("mode") === "up" ? "up" : "in";
-    const setRole = (r: "teacher" | "admin") => router.replace(r === "admin" ? `${pathname}?role=admin` : pathname, { scroll: false });
+    const setRole = (r: "teacher" | "admin" | "student") => router.replace(r === "teacher" ? pathname : `${pathname}?role=${r}`, { scroll: false });
     return (
       <div className="flex flex-col gap-6">
         <div role="tablist" aria-label="Нэвтрэх төрөл" className="flex flex-wrap gap-2">
           <button type="button" role="tab" aria-selected={role === "teacher"} onClick={() => setRole("teacher")} className={tab(role === "teacher")}>
             Багш
           </button>
+          <button type="button" role="tab" aria-selected={role === "student"} onClick={() => setRole("student")} className={tab(role === "student")}>
+            Сурагч
+          </button>
           <button type="button" role="tab" aria-selected={role === "admin"} onClick={() => setRole("admin")} className={tab(role === "admin")}>
             Админ
           </button>
         </div>
         {/* key — таб, горим солигдоход маягтыг шинэчилнэ */}
-        <LoginCard key={`${role}-${mode}`} admin={role === "admin"} initialMode={mode} />
+        {role === "student" ? <StudentPanel /> : <LoginCard key={`${role}-${mode}`} admin={role === "admin"} initialMode={mode} />}
       </div>
     );
   }
@@ -70,7 +75,7 @@ export function SignInPanel() {
       </div>
       <Actions>
         {isAdmin && <Button href="/admin">Админ хуудас</Button>}
-        <Button href="/hotsrogdol#students">Багшийн хуудас</Button>
+        <Button href="/bagsh">Багшийн хуудас</Button>
         <Button variant="link" onClick={() => void signOut()}>
           Гарах
         </Button>

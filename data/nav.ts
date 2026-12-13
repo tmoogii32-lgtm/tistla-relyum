@@ -8,6 +8,7 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/tomyo", label: "Томьёо" },
   { href: "/angi", label: "Анги, сорил" },
   { href: "/soril", label: "Оношлох" },
+  { href: "/dun", label: "Дүн" },
   { href: "/daalgavar", label: "Даалгавар" },
   { href: "/interaktiv", label: "Интерактив" },
 ];
@@ -16,11 +17,12 @@ export const NAV_LINKS: NavLink[] = [
 export const NAV_TEACHER: NavGroup = {
   label: "Багшид",
   links: [
+    { href: "/bagsh", label: "Миний анги, сурагчид" },
+    { href: "/suragch", label: "Сурагч нэвтрэх" },
     { href: "/matematik", label: "Математик 7 · хөтөлбөр" },
     { href: "/hotsrogdol", label: "Хоцрогдлыг тооцох" },
     { href: "/hamtyn-sambar", label: "Хамтын самбар" },
     { href: "/material", label: "Материалын сан" },
-    { href: "/onol-6", label: "6-р ангийн онол" },
     { href: "/#tuvshin", label: "Ялгаатай даалгавар" },
     { href: "/#courses", label: "Сургалтууд" },
   ],

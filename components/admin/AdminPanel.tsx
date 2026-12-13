@@ -7,7 +7,7 @@ import { BracketCard } from "@/components/ui/BracketCard";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import { Analytics } from "./Analytics";
-import { RecordsTable, StudentsTable, SubmissionsTable, TeachersTable } from "./Tables";
+import { RecordsTable, StudentsTable, SubmissionsTable, TeacherAccessTools, TeachersTable } from "./Tables";
 import { useAdminData } from "./useAdminData";
 
 const TABS = [
@@ -83,7 +83,12 @@ export function AdminPanel() {
             {tab === "subs" && <SubmissionsTable api={api} />}
             {tab === "students" && <StudentsTable api={api} />}
             {tab === "records" && <RecordsTable api={api} />}
-            {tab === "teachers" && <TeachersTable api={api} />}
+            {tab === "teachers" && (
+              <div className="flex flex-col gap-6">
+                <TeacherAccessTools api={api} />
+                <TeachersTable api={api} />
+              </div>
+            )}
           </div>
         </>
       )}

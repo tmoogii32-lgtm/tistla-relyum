@@ -11,42 +11,52 @@ import { examUrl } from "@/lib/exam";
 import { GUEST } from "@/lib/taskProgress";
 import { EMPTY_STATE, isTrackerState } from "@/lib/tracker";
 import { cardTitle } from "./parts";
-import { checkIsAdmin, importLegacy, refresh, requestPasswordReset, signIn, signOut, teacherSignIn, updatePassword } from "./useTracker";
+import { checkIsAdmin, importLegacy, refresh, requestPasswordReset, signIn, signOut, teacherRegister, teacherSignIn, updatePassword } from "./useTracker";
 
-/** Supabase-ийн англи алдаа, teacher_prepare_login-ийн кодыг монголоор */
-function authMessage(msg: string) {
-  if (msg === "wrong_shared_password") return "Багшийн нийтлэг нууц үг буруу байна. Сургуулийн админаас нууц үгээ лавлана уу.";
+/** Supabase-ийн англи алдаа, SQL функцүүдийн кодыг монголоор */
+export function authMessage(msg: string) {
+  if (msg === "wrong_shared_password" || msg === "wrong_invite")
+    return "Багшийн бүртгэлийн код буруу байна. Кодыг сургуулийн админ (заах менежер) өгнө.";
+  if (msg === "weak_password") return "Нууц үг 6–72 тэмдэгт байна.";
+  if (msg === "already_registered") return "Энэ и-мэйлээр бүртгэл үүссэн байна. «Нэвтрэх» табаар нэвтэрнэ үү.";
   if (msg === "admin_account") return "Энэ и-мэйл админ бүртгэл байна. «Админ» табаар өөрийн нууц үгээр нэвтэрнэ үү.";
   if (msg === "bad_email") return "И-мэйлийн хаяг буруу байна.";
-  if (msg === "not_configured")
-    return "Багшийн нийтлэг нууц үг Supabase-д тохируулагдаагүй байна (20261111120000_teacher_shared_password.sql). Админд хандана уу.";
-  if (/invalid login credentials/i.test(msg)) return "И-мэйл эсвэл нууц үг буруу байна. Нууц үгээ санахгүй бол «Нууц үгээ мартсан уу?» дарна уу.";
+  if (msg === "not_configured") return "Багшийн бүртгэлийн код Supabase-д тохируулагдаагүй байна. Админд хандана уу.";
+  if (/invalid login credentials/i.test(msg))
+    return "И-мэйл эсвэл нууц үг буруу байна. Бүртгэлгүй бол «Бүртгүүлэх» табыг сонгоно уу. Нууц үгээ мартсан бол админ шинэ нууц үг тохируулж өгнө.";
   if (/email not confirmed/i.test(msg)) return "И-мэйлээ баталгаажуулаагүй байна. Ирсэн захидлын холбоосыг дарна уу.";
   if (/already registered/i.test(msg)) return "Энэ и-мэйлээр бүртгэл үүссэн байна. Нэвтэрнэ үү.";
   if (/different from the old/i.test(msg)) return "Шинэ нууц үг хуучнаасаа өөр байх ёстой.";
   if (/password/i.test(msg) && /(6|short|weak)/i.test(msg)) return "Нууц үг хамгийн багадаа 6 тэмдэгт байна.";
   if (/rate limit/i.test(msg)) return "Хэт олон оролдлого хийлээ. Түр хүлээгээд дахин оролдоно уу.";
   if (/sending|smtp|dial tcp/i.test(msg))
-    return "И-мэйл илгээж чадсангүй. Supabase → Authentication → Emails → SMTP тохиргоог шалгана уу (Host: smtp.gmail.com, Port: 465).";
+    return "И-мэйл илгээж чадсангүй. Админд хандаж шинэ нууц үг тохируулуулна уу.";
   return msg;
 }
 
-type Mode = "in" | "forgot";
+type Mode = "in" | "up" | "forgot";
 
 /**
- * Нэвтрэх.
- * Багш — өөрийн и-мэйл + бүх багшид нийтлэг нууц үг; бүртгэлгүй бол анх нэвтрэхэд автоматаар үүснэ
- *   (и-мэйл баталгаажуулалт, нууц үг сэргээх шаардлагагүй). `initialMode="up"` — зөвхөн гарчиг өөр.
- * `admin` — админ өөрийн нууц үгээр нэвтэрч, эрхийг шалгаад /admin руу шилжинэ; нууц үг сэргээх боломжтой.
+ * Нэвтрэх / бүртгүүлэх.
+ * Багш — бүртгүүлэхдээ өөрийн и-мэйл (Gmail), өөрийн нууц үг, сургуулийн «багшийн бүртгэлийн код»-ыг оруулна;
+ *   дараа нь и-мэйл + өөрийн нууц үгээр нэвтэрнэ. `initialMode="up"` — бүртгүүлэх табаар нээгдэнэ.
+ * `admin` — админ өөрийн нууц үгээр нэвтэрч, эрхийг шалгаад /admin руу шилжинэ.
  */
 export function LoginCard({ initialMode = "in", admin = false }: { initialMode?: "in" | "up"; admin?: boolean }) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("in");
+  const [mode, setMode] = useState<Mode>(admin ? "in" : initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [invite, setInvite] = useState("");
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
+
+  /** Нэвтрэх хуудаснаас орсон бол багшийн хуудас руу; бусад хуудсанд (жишээ нь /hotsrogdol) байрандаа үлдэнэ */
+  const goTeacher = () => {
+    if (window.location.pathname.startsWith("/nevtrekh")) router.push("/bagsh");
+  };
 
   const switchMode = (m: Mode) => {
     setMode(m);
@@ -60,7 +70,12 @@ export function LoginCard({ initialMode = "in", admin = false }: { initialMode?:
     if (mode === "forgot") {
       if (!em) return setError("И-мэйлээ бөглөнө үү.");
     } else if (!em || !password) {
-      return setError(admin ? "И-мэйл болон нууц үгээ бөглөнө үү." : "И-мэйл болон багшийн нийтлэг нууц үгийг бөглөнө үү.");
+      return setError("И-мэйл болон нууц үгээ бөглөнө үү.");
+    }
+    if (mode === "up") {
+      if (password.length < 6) return setError("Нууц үг хамгийн багадаа 6 тэмдэгт байна.");
+      if (password !== confirm) return setError("Хоёр нууц үг таарахгүй байна.");
+      if (!invite.trim()) return setError("Сургуулиас өгсөн багшийн бүртгэлийн кодыг оруулна уу.");
     }
     setBusy(true);
     setError("");
@@ -75,9 +90,14 @@ export function LoginCard({ initialMode = "in", admin = false }: { initialMode?:
         if (err) setError(authMessage(err.message));
         else if (await checkIsAdmin()) router.push("/admin");
         else setError("Нэвтэрлээ, гэхдээ энэ бүртгэл админы эрхгүй байна. Багшийн хэсгээр орно уу.");
+      } else if (mode === "up") {
+        const err = await teacherRegister(em, password, invite.trim());
+        if (err) setError(authMessage(err));
+        else goTeacher();
       } else {
         const err = await teacherSignIn(em, password);
         if (err) setError(authMessage(err));
+        else goTeacher();
       }
     } catch (err) {
       setError(
@@ -91,25 +111,44 @@ export function LoginCard({ initialMode = "in", admin = false }: { initialMode?:
   };
 
   const title =
-    mode === "forgot" ? "Нууц үг сэргээх" : admin ? "Админ нэвтрэх" : initialMode === "up" ? "Багшийн бүртгэл үүсгэх" : "Багш нэвтрэх";
+    mode === "forgot" ? "Нууц үг сэргээх" : admin ? "Админ нэвтрэх" : mode === "up" ? "Багшийн бүртгэл үүсгэх" : "Багш нэвтрэх";
   const lead =
     mode === "forgot"
-      ? "Бүртгэлтэй и-мэйлээ оруулбал нууц үгээ шинээр тохируулах холбоос и-мэйлээр ирнэ."
+      ? "Бүртгэлтэй и-мэйлээ оруулбал нууц үгээ шинээр тохируулах холбоос и-мэйлээр ирнэ. Ирэхгүй бол админ танд шинэ нууц үг тохируулж өгнө."
       : admin
-        ? "Админ эрхтэй бүртгэлээр нэвтэрмэгц бүх багшийн сурагч, дүн, судалгааны хэсэг рүү шилжинэ."
-        : "Өөрийн и-мэйл хаяг болон сургуулиас өгсөн багшийн нийтлэг нууц үгээр нэвтэрнэ. Бүртгэлгүй бол анх нэвтрэхэд бүртгэл автоматаар үүснэ. Нэвтэрмэгц бүх сурагчийн дүнг харж, ангиараа шүүнэ.";
+        ? "Админ эрхтэй бүртгэлээр нэвтэрмэгц бүх багш, сурагч, дүнгийн хэсэг рүү шилжинэ."
+        : mode === "up"
+          ? "Өөрийн Gmail хаяг, өөрийн зохиосон нууц үг, сургуулиас өгсөн багшийн бүртгэлийн кодоо оруулна. Бүртгүүлмэгц сурагчдаа бүртгэж, тэдний дүнг хянах хэсэг нээгдэнэ."
+          : "Бүртгүүлсэн Gmail хаяг, өөрийн нууц үгээрээ нэвтэрнэ.";
 
   return (
     <BracketCard className="flex max-w-xl flex-col gap-6 bg-s-raised">
+      {!admin && mode !== "forgot" && (
+        <div role="tablist" aria-label="Нэвтрэх эсвэл бүртгүүлэх" className="flex gap-2">
+          {(["in", "up"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={mode === m}
+              onClick={() => switchMode(m)}
+              className={`cursor-pointer border px-4 py-2 text-eyebrow font-semibold uppercase transition-colors ${mode === m ? "border-accent text-accent" : "border-s-border hover:border-accent"}`}
+            >
+              {m === "in" ? "Нэвтрэх" : "Бүртгүүлэх"}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex flex-col gap-2">
         <h2 className={cardTitle}>{title}</h2>
         <p className="text-body leading-display text-s-sub">{lead}</p>
       </div>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <Field label="И-мэйл">
+        <Field label={admin ? "И-мэйл" : "И-мэйл (Gmail)"}>
           <input
             type="email"
             autoComplete="email"
+            placeholder={admin ? undefined : "ner@gmail.com"}
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -117,16 +156,26 @@ export function LoginCard({ initialMode = "in", admin = false }: { initialMode?:
           />
         </Field>
         {mode !== "forgot" && (
-          <Field label={admin ? "Нууц үг" : "Багшийн нийтлэг нууц үг"}>
+          <Field label={mode === "up" ? "Нууц үг (6+ тэмдэгт)" : "Нууц үг"}>
             <input
               type="password"
-              autoComplete="current-password"
+              autoComplete={mode === "up" ? "new-password" : "current-password"}
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className={inputClass}
             />
           </Field>
+        )}
+        {mode === "up" && (
+          <>
+            <Field label="Нууц үгээ давтах">
+              <input type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} className={inputClass} />
+            </Field>
+            <Field label="Багшийн бүртгэлийн код (сургуулиас)">
+              <input type="password" autoComplete="off" required value={invite} onChange={(e) => setInvite(e.target.value)} className={inputClass} />
+            </Field>
+          </>
         )}
         {info && (
           <p role="status" className="text-body leading-display text-ok">
@@ -136,9 +185,9 @@ export function LoginCard({ initialMode = "in", admin = false }: { initialMode?:
         <FormError>{error}</FormError>
         <Actions>
           <Button type="submit" disabled={busy}>
-            {busy ? "Түр хүлээнэ үү…" : mode === "forgot" ? "Холбоос илгээх" : "Нэвтрэх"}
+            {busy ? "Түр хүлээнэ үү…" : mode === "forgot" ? "Холбоос илгээх" : mode === "up" ? "Бүртгүүлэх" : "Нэвтрэх"}
           </Button>
-          {admin && mode === "in" && (
+          {mode === "in" && (
             <Button variant="link" onClick={() => switchMode("forgot")}>
               Нууц үгээ мартсан уу?
             </Button>

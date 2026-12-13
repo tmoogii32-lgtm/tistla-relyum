@@ -14,6 +14,8 @@ export type TrackerStatus = "loading" | "signedOut" | "ready";
 type Snapshot = {
   status: TrackerStatus;
   email: string | null;
+  /** Нэвтэрсэн багшийн auth id */
+  uid: string | null;
   isAdmin: boolean;
   /** Нууц үг сэргээх холбоосоор орсон — шинэ нууц үг тохируулах ёстой */
   recovery: boolean;
@@ -21,7 +23,7 @@ type Snapshot = {
   diag: DiagStore;
 };
 
-const INITIAL: Snapshot = { status: "loading", email: null, isAdmin: false, recovery: false, state: EMPTY_STATE, diag: EMPTY_DIAG };
+const INITIAL: Snapshot = { status: "loading", email: null, uid: null, isAdmin: false, recovery: false, state: EMPTY_STATE, diag: EMPTY_DIAG };
 let snap = INITIAL;
 const listeners = new Set<() => void>();
 let started = false;
@@ -132,10 +134,10 @@ function start() {
     const user = session?.user ?? null;
     if (!user) {
       userId = null;
-      set({ status: "signedOut", email: null, isAdmin: false, state: EMPTY_STATE, diag: EMPTY_DIAG });
+      set({ status: "signedOut", email: null, uid: null, isAdmin: false, state: EMPTY_STATE, diag: EMPTY_DIAG });
       return;
     }
-    set({ email: user.email ?? null });
+    set({ email: user.email ?? null, uid: user.id });
     if (userId === user.id) return; // токен шинэчлэгдсэн гэх мэт — дахин ачаалах шаардлагагүй
     userId = user.id;
     set({ status: "loading", isAdmin: false, state: EMPTY_STATE, diag: EMPTY_DIAG });
@@ -163,9 +165,9 @@ export async function signIn(email: string, password: string) {
 }
 
 /**
- * Багш нэвтрэх — өөрийн и-мэйл + бүх багшид нийтлэг нууц үг.
+ * Багш нэвтрэх — өөрийн и-мэйл + өөрийн нууц үг (хуучин багш нар нийтлэг нууц үгээ солих хүртэл түүгээрээ нэвтэрнэ).
  * Эхлээд шууд нэвтэрч үзнэ; бүртгэлгүй / баталгаажаагүй / өөр нууц үгтэй бол
- * teacher_prepare_login (Supabase SQL функц) нийтлэг нууц үгийг шалгаад бүртгэлийг бэлдэж, дахин нэвтэрнэ.
+ * teacher_prepare_login зөвхөн бүртгэлгүй и-мэйлд (хуучин нийтлэг код зөв бол) бүртгэл үүсгэнэ, байгаа бүртгэлд хүрэхгүй.
  * Алдаа гарвал түүний мессеж эсвэл кодыг (wrong_shared_password, admin_account …) буцаана.
  */
 export async function teacherSignIn(email: string, password: string): Promise<string | null> {
@@ -177,6 +179,18 @@ export async function teacherSignIn(email: string, password: string): Promise<st
   if (error) return /could not find the function/i.test(error.message) ? "not_configured" : error.message;
   const second = await signIn(email, password);
   return second ? second.message : null;
+}
+
+/**
+ * Багш шинээр бүртгүүлэх — өөрийн и-мэйл (Gmail) + өөрийн нууц үг + сургуулийн «багшийн бүртгэлийн код».
+ * teacher_register (Supabase SQL функц) бүртгэлийг баталгаажсан төлөвтэй үүсгэнэ (и-мэйл илгээхгүй), дараа нь нэвтэрнэ.
+ * Алдааны код: wrong_invite | weak_password | already_registered | bad_email | not_configured
+ */
+export async function teacherRegister(email: string, password: string, invite: string): Promise<string | null> {
+  const { error } = await getSupabase().rpc("teacher_register", { p_email: email, p_password: password, p_invite: invite });
+  if (error) return /could not find the function/i.test(error.message) ? "not_configured" : error.message;
+  const err = await signIn(email, password);
+  return err ? err.message : null;
 }
 
 export async function signOut() {
@@ -330,6 +344,7 @@ export function useTracker() {
     diag: s.diag,
     status: s.status,
     email: s.email,
+    uid: s.uid,
     isAdmin: s.isAdmin,
     recovery: s.recovery,
     addStudent,
