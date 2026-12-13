@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { signOut, useTracker } from "@/components/hotsrogdol/useTracker";
-import { NAV_LINKS } from "@/data/nav";
+import { NAV_LINKS, NAV_TEACHER } from "@/data/nav";
 import { cn } from "@/lib/cn";
 import { Logo } from "./Logo";
 
@@ -48,7 +48,7 @@ export function Navbar() {
     };
   }, [open, sheetId]);
 
-  const isCurrent = (href: string) => !href.includes("#") && (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const isCurrent = (href: string) => !href.includes("#") && (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
     <header data-surface="light" className="sticky top-0 z-40 font-sans text-body uppercase print:hidden">
@@ -85,6 +85,49 @@ export function Navbar() {
                 </Link>
               );
             })}
+            {open ? (
+              // Гар утасны цэс: багшийн хэрэгслийг жагсаалтын төгсгөлд
+              NAV_TEACHER.links.map((link, i) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setOpen(false)}
+                  className="sheet-item relative whitespace-normal text-[0.7em] transition-colors duration-150 ease-entrance hover:text-accent"
+                  style={{ animationDelay: `${(NAV_LINKS.length + i) * 55}ms` }}
+                >
+                  {link.label}
+                </Link>
+              ))
+            ) : (
+              <div className="group relative">
+                <button
+                  type="button"
+                  aria-haspopup="true"
+                  className={cn(
+                    "relative inline-flex cursor-pointer items-center gap-1 whitespace-nowrap uppercase transition-colors duration-150 ease-entrance hover:text-accent",
+                    NAV_TEACHER.links.some((l) => isCurrent(l.href)) && "after:absolute after:inset-x-0 after:-bottom-2.5 after:h-0.5 after:bg-accent",
+                  )}
+                >
+                  {NAV_TEACHER.label}
+                  <span aria-hidden="true">▾</span>
+                </button>
+                <div className="invisible absolute top-full right-0 z-50 pt-4 opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+                  <ul className="flex min-w-56 flex-col border border-s-border bg-s-bg py-2 shadow-lg">
+                    {NAV_TEACHER.links.map((link) => (
+                      <li key={link.href}>
+                        <Link
+                          href={link.href}
+                          aria-current={isCurrent(link.href) ? "page" : undefined}
+                          className={cn("block px-4 py-2 whitespace-nowrap hover:bg-accent-muted hover:text-accent", isCurrent(link.href) && "text-accent")}
+                        >
+                          {link.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
           </nav>
         </div>
 

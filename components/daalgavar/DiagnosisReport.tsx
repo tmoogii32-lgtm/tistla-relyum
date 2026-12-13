@@ -5,7 +5,7 @@ import { BracketCard } from "@/components/ui/BracketCard";
 import { Actions, Button } from "@/components/ui/Button";
 import { TableWrap } from "@/components/ui/Lists";
 import { BLOOM, DIAG_QUESTIONS, KNOWLEDGE, MASTERED, PARTIAL, type Practice } from "@/data/diagnostic";
-import { STATUS_LABEL, diagnose, statusOf, type DiagAttempt, type Status } from "@/lib/diagnosis";
+import { RTI_LABEL, STATUS_LABEL, diagnose, rtiTier, statusOf, weeklyPlan, type DiagAttempt, type Status } from "@/lib/diagnosis";
 import { cn } from "@/lib/cn";
 import { MathText } from "./MathText";
 
@@ -63,6 +63,8 @@ export function DiagnosisReport({ attempt, previous, studentName, onRetake, onOp
   const d = diagnose(attempt);
   const prev = previous ? diagnose(previous) : null;
   const tone = TONE[d.status];
+  const tier = rtiTier(d, prev);
+  const weeks = weeklyPlan(d);
 
   return (
     <div className="flex flex-col gap-6">
@@ -192,6 +194,63 @@ export function DiagnosisReport({ attempt, previous, studentName, onRetake, onOp
             </li>
           </ol>
         )}
+      </BracketCard>
+
+      {/* Хувийн төлөвлөгөө: дэмжлэгийн шат, 4 долоо хоногийн хуваарь, өөрийн үнэлгээ — хэвлэж өгөх боломжтой */}
+      <BracketCard className="flex flex-col gap-5 bg-s-bg p-6 sm:p-8 print:break-before-page">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h3 className="font-display text-heading leading-headline font-bold uppercase">Хувийн нөхөх төлөвлөгөө</h3>
+            <p className="text-eyebrow uppercase text-s-sub">
+              {studentName ? `${studentName} · ` : ""}
+              {attempt.date} · {d.pct}%
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="border border-s-fg px-4 py-2 text-eyebrow font-bold uppercase transition-colors hover:bg-accent print:hidden"
+          >
+            Хэвлэх / PDF
+          </button>
+        </div>
+        <div className="border-l-4 border-accent bg-s-raised p-4">
+          <strong className="font-display text-label uppercase">{RTI_LABEL[tier].title}</strong>
+          <p className="text-body leading-display">{RTI_LABEL[tier].text}</p>
+        </div>
+        <TableWrap>
+          <table className="w-full border-collapse text-body">
+            <thead>
+              <tr>
+                {["Долоо хоног", "Сэдэв", "Түвшин", "Хийсэн ✓"].map((h) => (
+                  <th key={h} className="border-b border-s-border bg-s-raised px-3 py-2 text-left text-eyebrow uppercase">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {weeks.flatMap((w) =>
+                w.items.map((it, ii) => (
+                  <tr key={`${w.week}-${it.topic}`}>
+                    <td className="border-b border-s-border px-3 py-2 font-bold">{ii === 0 ? `${w.week}-р долоо хоног` : ""}</td>
+                    <td className="border-b border-s-border px-3 py-2">{it.topic}</td>
+                    <td className="border-b border-s-border px-3 py-2">{it.level}</td>
+                    <td className="border-b border-s-border px-3 py-2">☐</td>
+                  </tr>
+                )),
+              )}
+            </tbody>
+          </table>
+        </TableWrap>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {["Миний зорилго", "Би юу сурсан бэ?", "Надад юу хэцүү байв?", "Дараагийн алхам"].map((q) => (
+            <div key={q} className="flex min-h-24 flex-col gap-1 border border-dashed border-s-border p-3">
+              <span className="text-eyebrow font-bold uppercase text-s-sub">{q}</span>
+            </div>
+          ))}
+        </div>
+        <p className="text-eyebrow text-s-sub">Багш: ______________ · Эцэг эх: ______________ · Сурагч: ______________</p>
       </BracketCard>
 
       {(d.advice.length > 0 || d.calibration.length > 0) && (
