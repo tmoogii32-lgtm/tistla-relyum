@@ -9,6 +9,7 @@ import { TableWrap, td, th } from "@/components/ui/Lists";
 import { DIAG_QUESTIONS } from "@/data/diagnostic";
 import { LEVEL_ORDER, MAX_SCORE } from "@/data/levels";
 import { cn } from "@/lib/cn";
+import { getSupabase } from "@/lib/supabase";
 import { diagnose, STATUS_LABEL, type Status } from "@/lib/diagnosis";
 import type { RecordLevel } from "@/lib/tracker";
 import type { AdminApi, AdminRecord, AdminStudent, AdminSub } from "./useAdminData";
@@ -536,6 +537,70 @@ export function RecordsTable({ api }: { api: AdminApi }) {
 }
 
 /* ---------- Багш нар ---------- */
+/** Админ: багшийн бүртгэлийн код солих, багшид шинэ нууц үг тохируулах */
+export function TeacherAccessTools({ api }: { api: AdminApi }) {
+  const [invite, setInvite] = useState("");
+  const [who, setWho] = useState("");
+  const [pw, setPw] = useState("");
+  const [msg, setMsg] = useState("");
+  const run = async (fn: string, args: Record<string, unknown>, ok: string) => {
+    setMsg("");
+    const { error } = await getSupabase().rpc(fn, args);
+    setMsg(error ? `Алдаа: ${error.message}` : ok);
+  };
+  return (
+    <BracketCard className="grid gap-6 bg-s-raised p-6 md:grid-cols-2">
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (invite.trim().length < 4) return setMsg("Код хамгийн багадаа 4 тэмдэгт.");
+          void run("admin_set_teacher_password", { p_password: invite.trim() }, "Багшийн бүртгэлийн код шинэчлэгдлээ. Шинэ багш нар энэ кодоор бүртгүүлнэ.").then(() =>
+            setInvite(""),
+          );
+        }}
+      >
+        <Field label="Багшийн бүртгэлийн код (шинэ)">
+          <input value={invite} onChange={(e) => setInvite(e.target.value)} className={inputClass} autoComplete="off" />
+        </Field>
+        <p className="text-label text-s-sub">Шинэ багш бүртгүүлэхдээ энэ кодыг оруулна. Бүртгэлтэй багш нарын нууц үгэнд нөлөөлөхгүй.</p>
+        <Button type="submit">Код солих</Button>
+      </form>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!who) return setMsg("Багшаа сонгоно уу.");
+          if (pw.length < 6) return setMsg("Нууц үг хамгийн багадаа 6 тэмдэгт.");
+          void run("admin_reset_password", { p_user: who, p_password: pw }, "Шинэ нууц үг тохирлоо. Багшид дамжуулаад, нэвтэрсний дараа солихыг сануулна уу.").then(() =>
+            setPw(""),
+          );
+        }}
+      >
+        <Field label="Нууц үгээ мартсан багш">
+          <select value={who} onChange={(e) => setWho(e.target.value)} className={inputClass}>
+            <option value="">— сонгох —</option>
+            {api.teachers.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.email}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Шинэ нууц үг">
+          <input value={pw} onChange={(e) => setPw(e.target.value)} className={inputClass} autoComplete="new-password" />
+        </Field>
+        <Button type="submit">Нууц үг тохируулах</Button>
+      </form>
+      {msg && (
+        <p role="status" className="text-body md:col-span-2">
+          {msg}
+        </p>
+      )}
+    </BracketCard>
+  );
+}
+
 export function TeachersTable({ api }: { api: AdminApi }) {
   const count = (list: { teacherId: string }[], id: string) => list.filter((x) => x.teacherId === id).length;
   return (

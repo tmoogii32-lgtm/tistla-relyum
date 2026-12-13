@@ -5,7 +5,7 @@ import { useState } from "react";
 import { MathText } from "@/components/daalgavar/MathText";
 import { BracketCard } from "@/components/ui/BracketCard";
 import { inputClass } from "@/components/ui/Form";
-import { FORMULA_CATEGORIES, FORMULAS, type Formula } from "@/data/tomyo";
+import { FORMULA_CATEGORIES_ALL, FORMULAS, gradeRange, type Formula } from "@/data/tomyo";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { cn } from "@/lib/cn";
 
@@ -23,7 +23,7 @@ const norm = (s: string) => s.toLowerCase().replace(/\[\[|\]\]/g, "");
 
 function matches(f: Formula, q: string) {
   if (!q) return true;
-  const cat = FORMULA_CATEGORIES.find((c) => c.id === f.cat)?.title ?? "";
+  const cat = FORMULA_CATEGORIES_ALL.find((c) => c.id === f.cat)?.title ?? "";
   const hay = norm([f.title, f.words, cat, ...f.f].join(" "));
   return norm(q)
     .split(/\s+/)
@@ -37,6 +37,7 @@ function matches(f: Formula, q: string) {
 export function FormulaBank() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
+  const [grade, setGrade] = useState(0);
   const [savedOnly, setSavedOnly] = useState(false);
   const [memorize, setMemorize] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -46,8 +47,13 @@ export function FormulaBank() {
   const toggleSaved = (id: string) => setSaved((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const reveal = (id: string) => setRevealed((r) => new Set(r).add(id));
 
-  const list = FORMULAS.filter((f) => (!cat || f.cat === cat) && (!savedOnly || saved.includes(f.id)) && matches(f, q));
-  const groups = FORMULA_CATEGORIES.map((c) => ({ c, items: list.filter((f) => f.cat === c.id) })).filter((g) => g.items.length);
+  const inGrade = (f: (typeof FORMULAS)[number]) => {
+    if (!grade) return true;
+    const [lo, hi] = gradeRange(f);
+    return lo <= grade && grade <= hi;
+  };
+  const list = FORMULAS.filter((f) => inGrade(f) && (!cat || f.cat === cat) && (!savedOnly || saved.includes(f.id)) && matches(f, q));
+  const groups = FORMULA_CATEGORIES_ALL.map((c) => ({ c, items: list.filter((f) => f.cat === c.id) })).filter((g) => g.items.length);
 
   return (
     <div className="flex flex-col gap-8">
@@ -67,11 +73,19 @@ export function FormulaBank() {
           />
         </label>
 
+        <div role="group" aria-label="Анги" className="flex flex-wrap gap-2">
+          {[0, 6, 7, 8, 9].map((g) => (
+            <button key={g} type="button" aria-pressed={grade === g} onClick={() => setGrade(g)} className={chip(grade === g)}>
+              {g ? `${g}-р анги` : "Бүх анги"}
+            </button>
+          ))}
+        </div>
+
         <div role="group" aria-label="Ангилал" className="flex flex-wrap gap-2">
           <button type="button" aria-pressed={!cat} onClick={() => setCat("")} className={chip(!cat)}>
-            Бүгд ({FORMULAS.length})
+            Бүгд ({FORMULAS.filter(inGrade).length})
           </button>
-          {FORMULA_CATEGORIES.map((c) => (
+          {FORMULA_CATEGORIES_ALL.map((c) => (
             <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setCat(cat === c.id ? "" : c.id)} className={chip(cat === c.id)}>
               {c.title}
             </button>
@@ -210,6 +224,11 @@ function FormulaCard({
           {f.onol && (
             <Link href={`/onol/${f.onol.replace(".", "-")}`} className="mt-auto text-eyebrow font-bold uppercase underline decoration-accent decoration-2 underline-offset-4 hover:text-accent print:hidden">
               Онол унших: {f.onol} →
+            </Link>
+          )}
+          {f.link && (
+            <Link href={f.link} className="mt-auto text-eyebrow font-bold uppercase underline decoration-accent decoration-2 underline-offset-4 hover:text-accent print:hidden">
+              Онол унших →
             </Link>
           )}
         </>

@@ -12,9 +12,9 @@ export default function NevtrekhPage() {
       <Container className="flex flex-col gap-10">
         <SectionTitle
           as="h1"
-          tagline="Багш · Админ"
+          tagline="Багш · Сурагч · Админ"
           title="Нэвтрэх"
-          lead="Багш нар сурагчдаа бүртгэж, сорилын дүнгээ харна. Сурагчид нэвтрэх шаардлагагүй — багшийнхаа өгсөн холбоосоор сорил өгнө."
+          lead="Багш өөрийн Gmail хаяг, нууц үгээр бүртгүүлж сурагчдаа бүртгэнэ, дүнг нь хянана. Сурагч багшийнхаа өгсөн кодоор нэвтэрч сорил өгнө."
         />
         {/* useSearchParams (?mode=up) — static prerender-д Suspense шаардлагатай */}
         <Suspense fallback={<p className="text-body text-s-sub">Ачаалж байна…</p>}>

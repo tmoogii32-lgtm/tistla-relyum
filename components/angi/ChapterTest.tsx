@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MathText } from "@/components/daalgavar/MathText";
 import { PracticeButton } from "@/components/onol/PracticeButton";
 import { BracketCard } from "@/components/ui/BracketCard";
@@ -12,6 +12,7 @@ import { makeTest, type TestItem } from "@/lib/gradeTest";
 import { judge } from "@/lib/judge";
 import { MASTERED, PARTIAL } from "@/data/diagnostic";
 import { cn } from "@/lib/cn";
+import { submitStudentResult, useStudent } from "@/lib/studentSession";
 import { useScores } from "./useScores";
 
 const LEVEL = ["Т1 Суурь", "Т2 Дунд", "Т3 Ахисан", "Т4 Гүнзгий"];
@@ -29,6 +30,11 @@ export function ChapterTest({ grade, chapter }: Props) {
   const [answers, setAnswers] = useState<string[]>([]);
   const [done, setDone] = useState(false);
   const timer = useTimer(EXAM_MINUTES * 60);
+  const student = useStudent();
+  /** Багшид илгээсэн төлөв — seed бүрт нэг л удаа илгээнэ */
+  const [sent, setSent] = useState<{ seed: string; ok: boolean } | null>(null);
+  const sentFor = useRef<string | null>(null);
+  const startedAt = useRef(0);
 
   const items: TestItem[] = useMemo(() => {
     if (!seed) return [];
@@ -45,7 +51,22 @@ export function ChapterTest({ grade, chapter }: Props) {
   const correct = verdicts.filter(Boolean).length;
   const pct = items.length ? Math.round((correct / items.length) * 100) : 0;
 
+  /** Нэвтэрсэн сурагчийн дүнг багшид нь илгээнэ (Supabase test_results) */
+  const report = (forSeed: string) => {
+    if (!student || sentFor.current === forSeed) return;
+    sentFor.current = forSeed;
+    void submitStudentResult({
+      grade,
+      chapter: exam ? "ulsyn" : String(chapter),
+      title: exam ? `${grade}-р анги · улсын шалгалтын жишиг` : `${grade}-р анги · ${ch!.n}. ${ch!.title}`,
+      correct,
+      total: items.length,
+      seconds: Math.round((Date.now() - startedAt.current) / 1000),
+    }).then((ok) => setSent({ seed: forSeed, ok }));
+  };
+
   const start = () => {
+    startedAt.current = Date.now();
     setSeed(`${key}|${Date.now()}`);
     setAnswers([]);
     setDone(false);
@@ -57,6 +78,7 @@ export function ChapterTest({ grade, chapter }: Props) {
     setDone(true);
     if (exam && timer.running) timer.toggle();
     save(key, pct);
+    if (seed) report(seed);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -64,8 +86,12 @@ export function ChapterTest({ grade, chapter }: Props) {
   const timeUp = exam && !!seed && timer.done;
   const finished = done || timeUp;
   useEffect(() => {
-    if (timeUp && !done) save(key, pct);
-  }, [timeUp, done, save, key, pct]);
+    if (!timeUp || done) return;
+    save(key, pct);
+    if (seed) report(seed);
+    // report нь render бүрт шинэ — seed/timeUp өөрчлөгдөхөд л ажиллана
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeUp, done, save, key, pct, seed]);
 
   const best = scores[key];
 
@@ -76,6 +102,20 @@ export function ChapterTest({ grade, chapter }: Props) {
           {exam
             ? `${EXAM_SIZE} бодлого (${EXAM_SIZE - 4} сонгох + 4 задгай), ${EXAM_MINUTES} минут. Хугацаа дуусахад автоматаар илгээгдэнэ.`
             : "20 бодлого: 18 сонгох + 2 задгай. Бодлогууд хөнгөнөөс хүнд рүү эрэмбэлэгдсэн, бодох бүрт шинэ тоогоор үүснэ. Бодлого бүр 5 оноо — нийт 100 оноо нь шууд хувь болно."}
+        </p>
+        <p className="text-eyebrow uppercase text-s-sub">
+          {student ? (
+            <>
+              Сурагч: <b className="text-s-fg">{student.name}</b> ({student.cls}) — дүн тань багшид автоматаар очно.
+            </>
+          ) : (
+            <>
+              <Link href="/suragch" className="font-semibold text-accent hover:underline">
+                Сурагчийн кодоор нэвтрэх
+              </Link>{" "}
+              — дүн тань багшид очно.
+            </>
+          )}
         </p>
         {best && (
           <p className="text-eyebrow uppercase text-s-sub">
@@ -119,6 +159,25 @@ export function ChapterTest({ grade, chapter }: Props) {
                 : status === "mid"
                   ? "Алдсан бодлогуудын бодолтыг уншаад, Т2 түвшний даалгавраар бататгаарай."
                   : "Онолоо давтаж, Т1 (Суурь) түвшнээс эхэлж даалгавар бодоорой. Дараа нь сорилыг дахин өгөөрэй."}
+            </p>
+            <p className="text-eyebrow uppercase text-s-sub" role="status">
+              {!student ? (
+                <>
+                  Дүн зөвхөн энэ төхөөрөмжид хадгалагдлаа.{" "}
+                  <Link href="/suragch" className="font-semibold text-accent hover:underline">
+                    Багшийн өгсөн кодоор нэвтэрвэл
+                  </Link>{" "}
+                  дүн тань багшид очно.
+                </>
+              ) : sent?.seed === seed ? (
+                sent.ok ? (
+                  `✓ Дүн ${student.name}-ийн нэр дээр багшид илгээгдлээ`
+                ) : (
+                  "Дүнг багшид илгээж чадсангүй — интернэтээ шалгана уу."
+                )
+              ) : (
+                "Дүнг багшид илгээж байна…"
+              )}
             </p>
             <Actions>
               <Button onClick={start}>Шинэ хувилбар бодох</Button>
