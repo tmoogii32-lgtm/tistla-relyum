@@ -2,6 +2,8 @@
    Агуулгыг энэ сайтад зориулж бичсэн. [[a/b]] — бутархай (MathText), аравтын бутархай таслалтай.
    onol — холбогдох онолын сэдэв (data/onol.ts-ийн id). */
 
+import { EXTRA_CATEGORIES, EXTRA_FORMULAS } from "@/data/tomyo-extra";
+
 export type Formula = {
   id: string;
   cat: string;
@@ -14,8 +16,10 @@ export type Formula = {
   /** Түгээмэл алдаа */
   mistake: string;
   onol?: string;
-  /** Анхдагч "7" */
-  grade?: "7" | "7–9";
+  /** Бусад онолын хуудасны холбоос (6, 8, 9-р анги) */
+  link?: string;
+  /** Анхдагч "7". Хүрээ бол "7–9" гэх мэт */
+  grade?: "6" | "6–7" | "7" | "7–9" | "8" | "8–9" | "9";
 };
 
 export type FormulaCategory = { id: string; title: string; icon: string };
@@ -33,7 +37,7 @@ export const FORMULA_CATEGORIES: FormulaCategory[] = [
   { id: "stat", title: "Статистик, магадлал", icon: "P(A)" },
 ];
 
-export const FORMULAS: Formula[] = [
+const FORMULAS_7: Formula[] = [
   /* ---------- Бүхэл тоо, зэрэг, язгуур ---------- */
   {
     id: "modul",
@@ -84,6 +88,7 @@ export const FORMULAS: Formula[] = [
     ex: { q: "3 200 000-г стандарт хэлбэрээр бич.", a: "3,2 · 10⁶" },
     mistake: "32 · 10⁵ гэж бичих — a нь 10-аас бага байх ёстой.",
     onol: "2.1",
+    grade: "7–9",
   },
 
   /* ---------- Хуваагдах чанар ---------- */
@@ -432,6 +437,7 @@ export const FORMULAS: Formula[] = [
     ex: { q: "Хоёр өнцөг 48°, 77° бол гурав дахь нь?", a: "180° − 125° = 55°" },
     mistake: "Тэгш өнцөгт гурвалжинд 90°-ыг тооцоолохоо мартах.",
     onol: "7.2",
+    grade: "7–9",
   },
   {
     id: "gadaad",
@@ -452,6 +458,7 @@ export const FORMULAS: Formula[] = [
     ex: { q: "Зургаан өнцөгтийн өнцгийн нийлбэр, зөв бол нэг өнцөг?", a: "4 · 180° = 720°; 720° : 6 = 120°" },
     mistake: "n · 180° гэж бодох — гурвалжны тоо n биш, n − 2.",
     onol: "7.3",
+    grade: "7–9",
   },
   {
     id: "gadaad-360",
@@ -462,6 +469,7 @@ export const FORMULAS: Formula[] = [
     ex: { q: "Зөв найман өнцөгтийн нэг гадаад өнцөг?", a: "360° : 8 = 45°" },
     mistake: "Дотоод өнцгийн томьёотой андуурах.",
     onol: "7.4",
+    grade: "7–9",
   },
   {
     id: "tentsetgel-bish",
@@ -739,5 +747,14 @@ export const FORMULAS: Formula[] = [
     onol: "10.6",
   },
 ];
+
+export const FORMULA_CATEGORIES_ALL: FormulaCategory[] = [...FORMULA_CATEGORIES, ...EXTRA_CATEGORIES];
+export const FORMULAS: Formula[] = [...FORMULAS_7, ...EXTRA_FORMULAS];
+
+/** "8–9" → [8, 9] */
+export function gradeRange(f: Formula): [number, number] {
+  const [a, b] = (f.grade ?? "7").split("–").map(Number);
+  return [a, b ?? a];
+}
 
 export const formulasForTopic = (onolId: string) => FORMULAS.filter((f) => f.onol === onolId);

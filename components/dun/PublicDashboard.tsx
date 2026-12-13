@@ -68,7 +68,7 @@ export function PublicDashboard() {
   const chapters = d.by_chapter
     .filter((c) => grade === "all" || c.grade === grade)
     .sort((a, b) => a.grade - b.grade || (a.chapter === "ulsyn" ? 99 : Number(a.chapter)) - (b.chapter === "ulsyn" ? 99 : Number(b.chapter)));
-  const weakest = [...d.by_chapter].sort((a, b) => a.avg - b.avg).slice(0, 5);
+  const weakest = d.by_chapter.filter((c) => c.avg < MASTERED).sort((a, b) => a.avg - b.avg).slice(0, 5);
   const chapterTitle = (g: number, ch: string) =>
     ch === "ulsyn" ? "Улсын шалгалтын жишиг" : (gradeByNum(g)?.chapters.find((c) => String(c.n) === ch)?.title ?? ch);
 

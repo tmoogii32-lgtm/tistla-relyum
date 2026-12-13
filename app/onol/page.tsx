@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GradeSwitcher } from "@/components/onol/GradeTheory";
 import { BracketCard } from "@/components/ui/BracketCard";
 import { Actions, Button } from "@/components/ui/Button";
 import { Container, Section } from "@/components/ui/Section";
@@ -9,7 +10,7 @@ import { THEORY_DETAIL } from "@/data/onol-detail";
 
 export const metadata: Metadata = {
   title: "Онолын мэдлэг",
-  description: "7-р ангийн математикийн онол — 10 бүлэг, сэдэв бүрт дүрэм, томьёо, бодолттой жишээ.",
+  description: "6–9-р ангийн онол. 7-р ангийн математикийн онол — 10 бүлэг, сэдэв бүрт дүрэм, томьёо, бодолттой жишээ.",
 };
 
 /** Онолын мэдлэг — бүлэг, сэдвийн жагсаалт */
@@ -18,6 +19,7 @@ export default function OnolPage() {
     <>
       <Section tight className="pt-[calc(var(--section-y)*0.75)]">
         <Container className="flex flex-col gap-8">
+          <GradeSwitcher current={7} />
           <SectionTitle
             as="h1"
             tagline={`7-р анги · ${THEORY.length} бүлэг · ${THEORY_TOPICS.length} сэдэв`}
@@ -27,7 +29,6 @@ export default function OnolPage() {
           <Actions>
             <Button href="/soril">Оношлох сорил өгөх</Button>
             <Button href="/tomyo">Томьёоны сан</Button>
-            <Button href="/onol-6">6-р ангийн онол</Button>
             <Button href="/daalgavar#ajillah" variant="link">
               Даалгавар бодох
             </Button>
