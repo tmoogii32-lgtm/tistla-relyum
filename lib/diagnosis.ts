@@ -118,3 +118,32 @@ export function diagnose(a: DiagAttempt): Diagnosis {
 export function strandScores(d: Diagnosis) {
   return d.byStrand.map((s) => ({ strand: s.strand, score: Math.floor(s.pct / 20) }));
 }
+
+/** Шатлалтай дэмжлэгийн (RTI) шат: 1 — бүх анги, 2 — бага бүлэг, 3 — ганцаарчилсан */
+export type RtiTier = 1 | 2 | 3;
+export function rtiTier(d: Diagnosis, previous?: Diagnosis | null): RtiTier {
+  if (d.pct < PARTIAL && (!previous || previous.pct < PARTIAL)) return 3;
+  if (d.pct < MASTERED) return 2;
+  return 1;
+}
+export const RTI_LABEL: Record<RtiTier, { title: string; text: string }> = {
+  1: { title: "1-р шат · Ангийн ердийн дэмжлэг", text: "Ердийн хичээл дээр Т3–Т4 түвшний даалгавар, гарах тасалбараар ахиулна." },
+  2: { title: "2-р шат · Бага бүлгийн дэмжлэг", text: "Ижил алдаатай 1–3 сурагчийн бүлэгт долоо хоногт 2–3 удаа 15–20 минут зорилтот дасгал хийнэ." },
+  3: { title: "3-р шат · Ганцаарчилсан дэмжлэг", text: "Багш, эцэг эхтэй хамтарсан хувийн төлөвлөгөө, өдөр бүр 10–15 минутын богино дасгал хийнэ." },
+};
+
+/** Сул сэдвүүдийг 4 долоо хоногт хуваарилна: долоо хоногт хамгийн ихдээ 2 сэдэв, сул нь эхэндээ */
+export function weeklyPlan(d: Diagnosis) {
+  const weeks: { week: number; items: { topic: string; level: string }[] }[] = [];
+  const topics = d.weakTopics.slice(0, 6);
+  for (let w = 0; w < 3; w++) {
+    const chunk = topics.slice(w * 2, w * 2 + 2);
+    if (!chunk.length) break;
+    weeks.push({
+      week: w + 1,
+      items: chunk.map((t) => ({ topic: t.topic, level: statusOf(t.pct) === "low" ? "Т1 → Т2" : "Т2 → Т3" })),
+    });
+  }
+  weeks.push({ week: weeks.length + 1, items: [{ topic: "Оношлох сорилыг дахин өгч ахицаа харьцуулах", level: "Шалгах" }] });
+  return weeks;
+}
