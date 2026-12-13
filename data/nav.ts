@@ -9,6 +9,7 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/soril", label: "Сорил өгөх" },
   { href: "/hotsrogdol", label: "Хоцрогдлыг тооцох" },
   { href: "/daalgavar", label: "Даалгавартай ажиллах" },
+  { href: "/material", label: "Материалын сан" },
   { href: "/interaktiv", label: "Интерактив даалгавар" },
   { href: "/#courses", label: "Сургалтууд" },
   { href: "/#tuvshin", label: "Ялгаатай даалгавар" },
