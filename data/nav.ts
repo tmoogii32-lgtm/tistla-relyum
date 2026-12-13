@@ -2,6 +2,7 @@ export type NavLink = { href: string; label: string };
 
 export const NAV_LINKS: NavLink[] = [
   { href: "/", label: "Нүүр" },
+  { href: "/hotsrogdol-gej-yu", label: "Хоцрогдол гэж юу вэ" },
   { href: "/matematik", label: "Математик" },
   { href: "/onol", label: "Онол" },
   { href: "/tomyo", label: "Томьёо" },
