@@ -17,7 +17,12 @@ export type ClassStudent = {
   login_code: string | null;
   teacher_id: string | null;
   created_at: string;
+  /** Нийтийн самбарт харагдах код */
+  public_code: string | null;
+  parent_token: string | null;
 };
+/** Т1–Т4 даалгавар ба оношлох сорилын бүлгийн дүн (records, 5-аас) */
+export type TaskRow = { student_id: string; task: string; level: string; score: number; created_at: string };
 export type TestResult = {
   id: string;
   student_id: string;
@@ -33,11 +38,12 @@ export type TestResult = {
 };
 export type TeacherInfo = { id: string; email: string };
 
-const STUDENT_COLS = "id,name,cls,grade,login_code,teacher_id,created_at";
+const STUDENT_COLS = "id,name,cls,grade,login_code,teacher_id,created_at,public_code,parent_token";
 
 export function useClassData(uid: string | null, isAdmin: boolean) {
   const [students, setStudents] = useState<ClassStudent[]>([]);
   const [results, setResults] = useState<TestResult[]>([]);
+  const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [teachers, setTeachers] = useState<TeacherInfo[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [version, setVersion] = useState(0);
@@ -49,9 +55,10 @@ export function useClassData(uid: string | null, isAdmin: boolean) {
     let live = true;
     (async () => {
       try {
-        const [st, rs] = await Promise.all([
+        const [st, rs, tk] = await Promise.all([
           fetchAll<ClassStudent>("students", STUDENT_COLS, isAdmin ? undefined : uid),
           fetchAll<TestResult>("test_results", "id,student_id,teacher_id,grade,chapter,title,correct,total,pct,seconds,created_at"),
+          fetchAll<TaskRow>("records", "student_id,task,level,score,created_at"),
         ]);
         let ts: TeacherInfo[] = [];
         if (isAdmin) {
@@ -61,6 +68,8 @@ export function useClassData(uid: string | null, isAdmin: boolean) {
         if (!live) return;
         setStudents(st);
         setResults(rs);
+        const ids = new Set(st.map((x) => x.id));
+        setTasks(tk.filter((x) => ids.has(x.student_id)));
         setTeachers(ts);
         setStatus("ready");
       } catch {
@@ -72,7 +81,7 @@ export function useClassData(uid: string | null, isAdmin: boolean) {
     };
   }, [uid, isAdmin, version]);
 
-  return { students, results, teachers, status, reload, setStudents };
+  return { students, results, tasks, teachers, status, reload, setStudents };
 }
 
 /** Ангийн нэрээр эрэмбэлэх (6а, 6б, 7а …) */

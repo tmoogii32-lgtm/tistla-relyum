@@ -7,7 +7,7 @@ import { MASTERED, PARTIAL } from "@/data/diagnostic";
 import { gradeByNum } from "@/data/grades";
 import { cn } from "@/lib/cn";
 import { prettyCode } from "@/lib/studentSession";
-import { byClassName, gradeFromClass, type ClassStudent, type TeacherInfo, type TestResult } from "./useClassData";
+import { byClassName, gradeFromClass, type ClassStudent, type TaskRow, type TeacherInfo, type TestResult } from "./useClassData";
 
 /* Багшийн дашбоард: анги бүрийн нэгтгэл → сонгосон ангийн сурагч бүрийн үзүүлэлт (бүлэг бүрийн хамгийн сайн дүн)
    → сурагчийн сорил бүрийн түүх. Админ бүх багшийн ангийг харж, багшаар шүүнэ. */
@@ -26,31 +26,52 @@ function Pct({ v }: { v: number | null }) {
 
 type StudentStat = {
   s: ClassStudent;
+  /** Т1–Т4 даалгаврын тоо ба дундаж (%) */
+  taskN: number;
+  taskAvg: number | null;
+  /** Оношлох сорилын дүн (%) */
+  diag: number | null;
   tests: TestResult[];
   avg: number | null;
   last: TestResult | null;
   best: Map<string, number>;
 };
 
-function statsFor(students: ClassStudent[], results: TestResult[]): StudentStat[] {
+function statsFor(students: ClassStudent[], results: TestResult[], taskRows: TaskRow[]): StudentStat[] {
   const by = new Map<string, TestResult[]>();
   for (const r of results) (by.get(r.student_id) ?? by.set(r.student_id, []).get(r.student_id)!).push(r);
+  const tk = new Map<string, TaskRow[]>();
+  for (const r of taskRows) (tk.get(r.student_id) ?? tk.set(r.student_id, []).get(r.student_id)!).push(r);
   return students.map((s) => {
+    const rows = tk.get(s.id) ?? [];
+    const work = rows.filter((r) => r.level !== "Онош");
+    const dg = rows.filter((r) => r.level === "Онош");
     const tests = (by.get(s.id) ?? []).sort((a, b) => b.created_at.localeCompare(a.created_at));
     const best = new Map<string, number>();
     for (const t of tests) best.set(t.chapter, Math.max(best.get(t.chapter) ?? 0, t.pct));
-    return { s, tests, avg: avg(tests.map((t) => t.pct)), last: tests[0] ?? null, best };
+    return {
+      s,
+      taskN: work.length,
+      taskAvg: avg(work.map((r) => r.score * 20)),
+      diag: avg(dg.map((r) => r.score * 20)),
+      tests,
+      avg: avg(tests.map((t) => t.pct)),
+      last: tests[0] ?? null,
+      best,
+    };
   });
 }
 
 export function ClassDashboard({
   students,
   results,
+  tasks,
   teachers,
   isAdmin,
 }: {
   students: ClassStudent[];
   results: TestResult[];
+  tasks: TaskRow[];
   teachers: TeacherInfo[];
   isAdmin: boolean;
 }) {
@@ -59,7 +80,7 @@ export function ClassDashboard({
   const [open, setOpen] = useState<string | null>(null);
 
   const scoped = useMemo(() => (teacher === "all" ? students : students.filter((s) => s.teacher_id === teacher)), [students, teacher]);
-  const stats = useMemo(() => statsFor(scoped, results), [scoped, results]);
+  const stats = useMemo(() => statsFor(scoped, results, tasks), [scoped, results, tasks]);
 
   const classes = useMemo(() => {
     const names = [...new Set(scoped.map((s) => s.cls.trim() || "Ангигүй"))].sort(byClassName);
@@ -199,7 +220,9 @@ export function ClassDashboard({
               <thead>
                 <tr>
                   <th className={head}>Сурагч</th>
-                  <th className={head}>Код</th>
+                  <th className={head}>Код (нэвтрэх / нийтийн)</th>
+                  <th className={head} title="Оношлох сорил">Онош</th>
+                  <th className={head} title="Т1–Т4 даалгавар: тоо · дундаж">Даалгавар</th>
                   <th className={head}>Сорил</th>
                   <th className={head}>Дундаж</th>
                   <th className={head}>Сүүлд</th>
@@ -224,7 +247,22 @@ export function ClassDashboard({
                           {x.s.name}
                         </button>
                       </td>
-                      <td className={cn(cell, "font-mono text-label whitespace-nowrap", !x.s.login_code && "text-s-faint")}>{prettyCode(x.s.login_code)}</td>
+                      <td className={cn(cell, "font-mono text-label whitespace-nowrap")}>
+                        <span className={cn(!x.s.login_code && "text-s-faint")}>{prettyCode(x.s.login_code)}</span>
+                        <span className="text-s-sub"> / {x.s.public_code ?? "—"}</span>
+                      </td>
+                      <td className={cell}>
+                        <Pct v={x.diag} />
+                      </td>
+                      <td className={cn(cell, "whitespace-nowrap")}>
+                        {x.taskN ? (
+                          <>
+                            {x.taskN} · <Pct v={x.taskAvg} />
+                          </>
+                        ) : (
+                          <span className="text-s-faint">—</span>
+                        )}
+                      </td>
                       <td className={cell}>{x.tests.length}</td>
                       <td className={cell}>
                         <Pct v={x.avg} />
@@ -249,7 +287,7 @@ export function ClassDashboard({
                     </tr>
                     {open === x.s.id && (
                       <tr>
-                        <td colSpan={5 + columns.length} className="border-b border-s-border bg-s-raised px-4 py-3">
+                        <td colSpan={7 + columns.length} className="border-b border-s-border bg-s-raised px-4 py-3">
                           {x.tests.length ? (
                             <ul className="flex flex-col gap-1">
                               {x.tests.map((t) => (
@@ -275,7 +313,7 @@ export function ClassDashboard({
               {columns.length > 0 && rows.length > 0 && (
                 <tfoot>
                   <tr>
-                    <td className={cn(cell, "font-bold")} colSpan={5}>
+                    <td className={cn(cell, "font-bold")} colSpan={7}>
                       Ангийн дундаж (бүлгээр)
                     </td>
                     {columns.map((c) => (

@@ -1,27 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { BracketCard } from "@/components/ui/BracketCard";
 import { TableWrap } from "@/components/ui/Lists";
 import { MASTERED, PARTIAL } from "@/data/diagnostic";
 import { GRADES, gradeByNum } from "@/data/grades";
 import { cn } from "@/lib/cn";
-import { getSupabase } from "@/lib/supabase";
+import { usePublicDashboard } from "@/lib/publicDashboard";
+import { DiagChart, LevelChart, ToneLegend, TopicChart, WeekChart } from "./TaskCharts";
 
-/* Нэгдсэн самбар — бүх сурагч, багш, зочин харна. Сурагчийн нэр огт ирэхгүй;
+/* Нэгдсэн самбар — бүх сурагч, багш, зочин харна. Сурагчийн нэр огт ирэхгүй, зөвхөн нийтийн код;
    3-аас доош сурагчтай бүлэг (анги, бүлэг, долоо хоног) серверээс нуугдана. */
-
-type Agg = { students: number; tests: number; avg: number };
-type Dash = {
-  students: number;
-  tests: number;
-  avg: number | null;
-  teachers: number;
-  by_grade: (Agg & { grade: number; mastered: number })[];
-  by_chapter: (Agg & { grade: number; chapter: string; title: string })[];
-  by_class: (Agg & { cls: string })[];
-  by_week: { week: string; tests: number; avg: number }[];
-};
 
 const tone = (p: number) => (p >= MASTERED ? "ok" : p >= PARTIAL ? "mid" : "low");
 const TEXT = { ok: "text-ok", mid: "text-warn", low: "text-danger" } as const;
@@ -41,26 +30,9 @@ function Bar({ v }: { v: number }) {
 }
 
 export function PublicDashboard() {
-  const [d, setD] = useState<Dash | null>(null);
-  const [error, setError] = useState(false);
+  const { d, error } = usePublicDashboard();
   const [grade, setGrade] = useState<number | "all">("all");
-
-  useEffect(() => {
-    let live = true;
-    (async () => {
-      try {
-        const { data, error } = await getSupabase().rpc("public_dashboard");
-        if (!live) return;
-        if (error) setError(true);
-        else setD(data as Dash);
-      } catch {
-        if (live) setError(true);
-      }
-    })();
-    return () => {
-      live = false;
-    };
-  }, []);
+  const [boardCls, setBoardCls] = useState("all");
 
   if (error) return <p className="text-body text-danger">Дүнг ачаалж чадсангүй. Хуудсаа дахин ачаална уу.</p>;
   if (!d) return <p className="text-body text-s-sub">Ачаалж байна…</p>;
@@ -88,10 +60,38 @@ export function PublicDashboard() {
         ))}
       </dl>
 
-      {d.tests === 0 && (
+      {d.tests === 0 && !d.tasks?.total && (
         <p className="text-body text-s-sub">
           Одоогоор сорилын дүн алга. Сурагчид багшийн өгсөн кодоор нэвтэрч «Анги, сорил» хэсгээс сорил өгөхөд энд нэгтгэгдэж эхэлнэ.
         </p>
+      )}
+
+      {d.tasks && d.tasks.total > 0 && (
+        <section className="flex flex-col gap-8" aria-labelledby="task-h">
+          <div className="flex flex-col gap-2">
+            <h2 id="task-h" className="font-display text-title font-bold uppercase">
+              Т1–Т4 даалгавар
+            </h2>
+            <p className="text-body text-s-sub">
+              {d.tasks.students} сурагч {d.tasks.total} даалгавар илгээсэн · дундаж оноо {d.tasks.avg ?? "—"}% · {d.tasks.passed ?? "—"}% нь 4–5 оноотой.
+            </p>
+          </div>
+          <div className="grid gap-10 lg:grid-cols-2">
+            <LevelChart t={d.tasks} />
+            <WeekChart t={d.tasks} />
+          </div>
+          <TopicChart t={d.tasks} limit={10} />
+          <ToneLegend />
+        </section>
+      )}
+
+      {d.board && d.board.some((b) => b.diag !== null) && (
+        <section className="flex flex-col gap-4" aria-labelledby="dg-h">
+          <h2 id="dg-h" className="font-display text-title font-bold uppercase">
+            Оношлох сорил
+          </h2>
+          <DiagChart board={d.board} limit={20} />
+        </section>
       )}
 
       {d.by_grade.length > 0 && (
@@ -226,8 +226,74 @@ export function PublicDashboard() {
         </section>
       )}
 
+      {d.board && d.board.length > 0 && (
+        <section className="flex flex-col gap-4" aria-labelledby="b-h">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <h2 id="b-h" className="font-display text-title font-bold uppercase">
+                Сурагч бүрийн явц (кодоор)
+              </h2>
+              <p className="text-label text-s-sub">Нэрийн оронд 6 тэмдэгт нийтийн код харагдана. Өөрийн кодыг багшаасаа асууна уу.</p>
+            </div>
+            <label className="flex items-center gap-2 text-label">
+              Анги
+              <select value={boardCls} onChange={(e) => setBoardCls(e.target.value)} className="border border-s-border bg-background px-2 py-1.5">
+                <option value="all">Бүгд</option>
+                {[...new Set(d.board.map((b) => b.cls))].map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <TableWrap>
+            <table className="w-full border-collapse text-body">
+              <thead>
+                <tr>
+                  <th className={head}>Код</th>
+                  <th className={head}>Анги</th>
+                  <th className={head}>Оношлох сорил</th>
+                  <th className={head}>Бүлгийн сорил</th>
+                  <th className={head}>Т1–Т4 даалгавар</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.board
+                  .filter((b) => boardCls === "all" || b.cls === boardCls)
+                  .map((b) => (
+                    <tr key={b.code}>
+                      <td className={cn(cell, "font-mono font-bold tracking-wider")}>{b.code}</td>
+                      <td className={cell}>{b.cls}</td>
+                      <td className={cn(cell, b.diag !== null && TEXT[tone(b.diag)])}>{b.diag === null ? "—" : `${b.diag}%`}</td>
+                      <td className={cell}>
+                        {b.tests ? (
+                          <>
+                            <b className={TEXT[tone(b.test_avg ?? 0)]}>{b.test_avg}%</b> <span className="text-label text-s-sub">· {b.tests}</span>
+                          </>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className={cell}>
+                        {b.tasks ? (
+                          <>
+                            <b className={TEXT[tone(b.task_avg ?? 0)]}>{b.task_avg}%</b> <span className="text-label text-s-sub">· {b.tasks}</span>
+                          </>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        </section>
+      )}
+
       <p className="text-label text-s-sub">
-        Хувийн мэдээллийг хамгаалах үүднээс энд сурагчийн нэр харагдахгүй, 3-аас цөөн сурагчтай анги, бүлгийн дүн харуулахгүй. Сурагч бүрийн дэлгэрэнгүйг тухайн
+        Хувийн мэдээллийг хамгаалах үүднээс энд сурагчийн нэр харагдахгүй, зөвхөн нийтийн код харагдана; 3-аас цөөн сурагчтай анги, бүлгийн дүн харуулахгүй. Сурагч бүрийн дэлгэрэнгүйг тухайн
         сурагчийн багш «Багшийн хуудас»-аас харна.
       </p>
     </div>

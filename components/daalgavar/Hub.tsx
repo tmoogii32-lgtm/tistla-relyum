@@ -7,6 +7,7 @@ import { useTracker } from "@/components/hotsrogdol/useTracker";
 import { BracketCard } from "@/components/ui/BracketCard";
 import { Field, inputClass } from "@/components/ui/Form";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { useStudent } from "@/lib/studentSession";
 import { TOPICS } from "@/lib/problems";
 import { GUEST } from "@/lib/taskProgress";
 import { compareStudents } from "@/lib/tracker";
@@ -37,7 +38,10 @@ export function Hub() {
 
   const students = [...tracker.students].sort(compareStudents);
   const student = students.find((s) => s.id === studentId);
-  const sid = student ? student.id : GUEST;
+  // Кодоор нэвтэрсэн сурагч (багш нэвтрээгүй төхөөрөмж дээр) — явц, дүн нь түүний нэр дээр
+  const me = useStudent();
+  const codeStudent = !student && me ? me : null;
+  const sid = student ? student.id : codeStudent ? `code:${codeStudent.code}` : GUEST;
 
   // "Хоцрогдлыг тооцох" хуудасны зөвлөгөөнөөс ч сэдэв сонгогддог тул хадгална
   const [topicId, setTopicId] = useLocalStorage<string>("daalgavar-topic", TOPICS[0].id, isString);
@@ -72,7 +76,14 @@ export function Hub() {
           </select>
         </Field>
         <p className="max-w-xl text-body leading-display text-s-sub">
-          {student ? (
+          {codeStudent ? (
+            <>
+              Сурагч <strong className="text-s-fg">{codeStudent.name}</strong> ({codeStudent.cls}) — даалгавар бүрийн дүн багшид тань автоматаар очно.{" "}
+              <Link href="/suragch" className={linkCls}>
+                Миний дүн →
+              </Link>
+            </>
+          ) : student ? (
             <>
               Даалгавар бүрийн дүн <strong className="text-s-fg">{student.name}</strong>-ийн нэр дээр{" "}
               <a href="#burtgel" className={linkCls}>
@@ -86,7 +97,11 @@ export function Hub() {
             </>
           ) : status === "signedOut" ? (
             <>
-              Зочин горимд явц энэ браузерт хадгалагдах ч дүн бүртгэгдэхгүй. Сурагчийн дүнг бүртгэхийн тулд багш{" "}
+              Зочин горимд явц энэ браузерт хадгалагдах ч дүн бүртгэгдэхгүй.{" "}
+              <Link href="/suragch" className={linkCls}>
+                Сурагч кодоороо нэвтэрвэл
+              </Link>{" "}
+              дүн нь багшид очно. Багш бол{" "}
               <Link href="/hotsrogdol#students" className={linkCls}>
                 нэвтэрнэ үү →
               </Link>
@@ -109,7 +124,7 @@ export function Hub() {
         title="Даалгавартай ажиллах"
         text="Сэдвээ сонгоод Т1-ээс эхэл. Түвшин бүр 3 даалгавартай, даалгавар бүр 5 бодлоготой; 4 ба түүнээс дээш зөв бол тэнцэж, 3 даалгавраа давбал дараагийн түвшин нээгдэнэ."
       />
-      <Workspace sid={sid} student={student} topicId={topicId} onTopic={setTopicId} addRecord={addRecord} />
+      <Workspace sid={sid} student={student} topicId={topicId} onTopic={setTopicId} addRecord={addRecord} codeStudent={codeStudent} />
 
       {/* ② Дүнгийн бүртгэл */}
       <StepTitle

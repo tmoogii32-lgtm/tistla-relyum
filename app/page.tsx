@@ -1,6 +1,7 @@
 import { AnimatedCounter } from "@/components/home/AnimatedCounter";
 import { Courses } from "@/components/home/Courses";
 import { Hero } from "@/components/home/Hero";
+import { HomeDashboard } from "@/components/home/HomeDashboard";
 import { MathIntro } from "@/components/home/MathIntro";
 import { StatsSection } from "@/components/home/StatsSection";
 import { VideoLightbox } from "@/components/home/VideoLightbox";
@@ -28,6 +29,8 @@ export default function HomePage() {
           />
         }
       />
+
+      <HomeDashboard />
 
       <MathIntro />
 

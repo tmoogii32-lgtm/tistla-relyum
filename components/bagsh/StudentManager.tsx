@@ -6,6 +6,7 @@ import { Actions, Button } from "@/components/ui/Button";
 import { Field, FormError, inputClass } from "@/components/ui/Form";
 import { TableWrap } from "@/components/ui/Lists";
 import { cn } from "@/lib/cn";
+import { parentUrl } from "@/lib/parent";
 import { prettyCode } from "@/lib/studentSession";
 import { addStudents, byClassName, fetchUnassigned, gradeFromClass, issueCode, type ClassStudent } from "./useClassData";
 
@@ -71,6 +72,7 @@ export function StudentManager({
                     <li key={s.id} className="border border-dashed border-s-border p-3 break-inside-avoid">
                       <p className="text-label">{s.name}</p>
                       <p className="font-mono text-title font-bold tracking-widest">{prettyCode(s.login_code)}</p>
+                      <p className="text-label">Эцэг эх: «Эцэг эх» хуудсанд энэ кодоор хүүхдийнхээ явцыг харна.</p>
                     </li>
                   ))}
                 </ul>
@@ -81,7 +83,9 @@ export function StudentManager({
                     <tr>
                       <th className={head}>Сурагч</th>
                       <th className={head}>Түвшин</th>
-                      <th className={head}>Код</th>
+                      <th className={head}>Нэвтрэх код</th>
+                      <th className={head}>Нийтийн код</th>
+                      <th className={head}>Эцэг эх</th>
                       <th className={head}>
                         <span className="sr-only">Үйлдэл</span>
                       </th>
@@ -104,6 +108,18 @@ export function StudentManager({
 
 function CodeRow({ s, onDone }: { s: ClassStudent; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copyParent = async () => {
+    if (!s.parent_token) return;
+    const url = parentUrl(s.parent_token);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      prompt("Эцэг эхэд илгээх холбоос:", url);
+    }
+  };
   const run = async () => {
     if (s.login_code && !confirm(`${s.name}-ийн кодыг шинэчлэх үү? Хуучин код ажиллахаа больно.`)) return;
     setBusy(true);
@@ -121,6 +137,16 @@ function CodeRow({ s, onDone }: { s: ClassStudent; onDone: () => void }) {
       <td className={cell}>{s.name}</td>
       <td className={cell}>{s.grade ? `${s.grade}-р анги` : "—"}</td>
       <td className={cn(cell, "font-mono font-bold tracking-wider whitespace-nowrap", !s.login_code && "text-s-faint")}>{prettyCode(s.login_code)}</td>
+      <td className={cn(cell, "font-mono whitespace-nowrap", !s.public_code && "text-s-faint")}>{s.public_code ?? "—"}</td>
+      <td className={cell}>
+        {s.parent_token ? (
+          <Button variant="link" onClick={() => void copyParent()}>
+            {copied ? "Хуулсан ✓" : "Холбоос хуулах"}
+          </Button>
+        ) : (
+          <span className="text-s-faint">—</span>
+        )}
+      </td>
       <td className={cn(cell, "text-right")}>
         <Button variant="link" onClick={() => void run()} disabled={busy}>
           {busy ? "…" : s.login_code ? "Шинэчлэх" : "Код олгох"}

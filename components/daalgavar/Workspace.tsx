@@ -5,6 +5,7 @@ import { BracketCard } from "@/components/ui/BracketCard";
 import { Actions, Button } from "@/components/ui/Button";
 import { LEVELS } from "@/data/levels";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { submitTaskResult, type StudentProfile } from "@/lib/studentSession";
 import { cn } from "@/lib/cn";
 import {
   LEVEL_KEYS,
@@ -46,13 +47,15 @@ type Props = {
   topicId: string;
   onTopic: (id: string) => void;
   addRecord: (rec: Omit<TaskRecord, "id" | "created">) => void;
+  /** Кодоор нэвтэрсэн сурагч — дүн нь submit_task_result-оор багшид очно */
+  codeStudent?: StudentProfile | null;
 };
 
 /**
  * Даалгавартай ажиллах: сэдэв → Т1–Т4 түвшин → 3 даалгавар × 5 бодлого.
  * Даалгавар 4/5-аар тэнцэнэ; түвшний 3 даалгавар бүгд тэнцвэл дараагийн түвшин нээгдэнэ.
  */
-export function Workspace({ sid, student, topicId, onTopic, addRecord }: Props) {
+export function Workspace({ sid, student, topicId, onTopic, addRecord, codeStudent }: Props) {
   const [store, setStore] = useLocalStorage<ProgressStore>("daalgavar-v1", EMPTY_PROGRESS, isProgressStore, onSaveError);
   const topic = topicById(topicId);
   const tp = topicProgress(store, sid, topic.id);
@@ -100,6 +103,10 @@ export function Workspace({ sid, student, topicId, onTopic, addRecord }: Props) 
           level: LEVELS[level].name,
           score,
           date: today(),
+        });
+      } else if (codeStudent) {
+        void submitTaskResult({ task: `${topic.title} · Даалгавар ${task + 1}`, level, score, date: today() }).then((ok) => {
+          if (!ok) alert("Даалгаврын дүнг багшид илгээж чадсангүй. Интернэтээ шалгана уу.");
         });
       }
     }

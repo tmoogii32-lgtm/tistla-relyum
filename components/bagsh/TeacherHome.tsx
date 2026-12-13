@@ -61,7 +61,7 @@ export function TeacherHome() {
       {data.status === "error" && <p className="text-body text-danger">Өгөгдлийг ачаалж чадсангүй. Хуудсаа дахин ачаална уу.</p>}
       {data.status === "loading" && view !== "password" && <p className="text-body text-s-sub">Ачаалж байна…</p>}
       {data.status === "ready" && view === "dash" && (
-        <ClassDashboard students={data.students} results={data.results} teachers={data.teachers} isAdmin={isAdmin} />
+        <ClassDashboard students={data.students} results={data.results} tasks={data.tasks} teachers={data.teachers} isAdmin={isAdmin} />
       )}
       {data.status === "ready" && view === "students" && (
         <StudentManager students={data.students} uid={uid} isAdmin={isAdmin} onChange={data.reload} />
