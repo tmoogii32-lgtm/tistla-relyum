@@ -104,6 +104,21 @@ export async function submitStudentResult(r: {
   return !error;
 }
 
+/** Т1–Т4 даалгаврын дүнг (5-аас) багшид илгээх — records хүснэгтэд сурагчийн нэр дээр орно */
+export async function submitTaskResult(r: { task: string; level: number; score: number; date: string }): Promise<boolean> {
+  const s = read();
+  if (!s) return false;
+  const { error } = await getSupabase().rpc("submit_task_result", {
+    p_code: s.code,
+    p_task: r.task,
+    p_level: r.level,
+    p_score: r.score,
+    p_date: r.date,
+  });
+  if (error?.message === "bad_code") write(null);
+  return !error;
+}
+
 export async function fetchStudentResults(): Promise<StudentResult[] | null> {
   const s = read();
   if (!s) return null;

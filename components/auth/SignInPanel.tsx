@@ -52,6 +52,9 @@ export function SignInPanel() {
           <button type="button" role="tab" aria-selected={role === "admin"} onClick={() => setRole("admin")} className={tab(role === "admin")}>
             Админ
           </button>
+          <a href="/etseg-eh" className={tab(false)}>
+            Эцэг эх
+          </a>
         </div>
         {/* key — таб, горим солигдоход маягтыг шинэчилнэ */}
         {role === "student" ? <StudentPanel /> : <LoginCard key={`${role}-${mode}`} admin={role === "admin"} initialMode={mode} />}

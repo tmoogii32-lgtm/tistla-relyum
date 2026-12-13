@@ -19,6 +19,7 @@ export const NAV_TEACHER: NavGroup = {
   links: [
     { href: "/bagsh", label: "Миний анги, сурагчид" },
     { href: "/suragch", label: "Сурагч нэвтрэх" },
+    { href: "/etseg-eh", label: "Эцэг эхийн хуудас" },
     { href: "/matematik", label: "Математик 7 · хөтөлбөр" },
     { href: "/hotsrogdol", label: "Хоцрогдлыг тооцох" },
     { href: "/hamtyn-sambar", label: "Хамтын самбар" },

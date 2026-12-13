@@ -5,9 +5,14 @@ import type { DiagAttempt } from "@/lib/diagnosis";
 import { getSupabase } from "@/lib/supabase";
 import type { RecordLevel, TaskRecord } from "@/lib/tracker";
 
+export type ParentTest = { grade: number; chapter: string; title: string; correct: number; total: number; pct: number; created_at: string };
 export type ParentReport = {
   name: string;
   cls: string;
+  /** Нийтийн самбарт харагдах код */
+  publicCode: string | null;
+  /** /angi бүлгийн сорилын дүн (хуучнаас шинэ рүү) */
+  tests: ParentTest[];
   /** Хуучнаас шинэ рүү */
   records: TaskRecord[];
   /** Оношлох сорилын оролдлогууд — сүүлийнх нь хамгийн сүүлд */
@@ -17,6 +22,8 @@ export type ParentReport = {
 type RawReport = {
   name: string;
   cls: string;
+  public_code?: string;
+  tests?: ParentTest[];
   records: { task: string; level: string; score: number; date: string; created_at: string }[];
   diag: DiagAttempt[];
 };
@@ -29,13 +36,24 @@ export const parentUrl = (token: string) => `${window.location.origin}/etseg-eh?
 
 /** Эцэг эхийн хуудас: токеноор тайлан татна. Олдохгүй бол null */
 export async function fetchParentReport(token: string): Promise<ParentReport | null> {
-  const { data, error } = await getSupabase().rpc("parent_report", { p_token: token });
+  return load("parent_report", { p_token: token });
+}
+
+/** Эцэг эх хүүхдийнхээ сурагчийн кодоор (K7MP-Q2XA) */
+export async function fetchParentReportByCode(code: string): Promise<ParentReport | null> {
+  return load("parent_report_by_code", { p_code: code });
+}
+
+async function load(fn: string, args: Record<string, string>): Promise<ParentReport | null> {
+  const { data, error } = await getSupabase().rpc(fn, args);
   if (error) throw new Error(isMissing(error.message) ? NOT_CONFIGURED : error.message);
   if (!data) return null;
   const raw = data as RawReport;
   return {
     name: raw.name,
     cls: raw.cls,
+    publicCode: raw.public_code ?? null,
+    tests: raw.tests ?? [],
     records: raw.records.map((r, i) => ({
       id: String(i),
       studentId: "",

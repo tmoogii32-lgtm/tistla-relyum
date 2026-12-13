@@ -8,7 +8,11 @@ import { StatCard } from "@/components/ui/StatCard";
 import { LEVEL_ORDER, MAX_SCORE, PASS_SCORE, type LevelName } from "@/data/levels";
 import { cn } from "@/lib/cn";
 import { STATUS_LABEL, diagnose, statusOf, type Status } from "@/lib/diagnosis";
-import { NOT_CONFIGURED, fetchParentReport, type ParentReport as Report } from "@/lib/parent";
+import { Actions, Button } from "@/components/ui/Button";
+import { Field, FormError, inputClass } from "@/components/ui/Form";
+import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { NOT_CONFIGURED, fetchParentReport, fetchParentReportByCode, type ParentReport as Report } from "@/lib/parent";
+import { normalizeCode } from "@/lib/studentSession";
 import { averagePercent, byNewest, compareTasks, latestResults, type TaskRecord } from "@/lib/tracker";
 
 const TONE: Record<Status, { text: string; bg: string; border: string }> = {
@@ -46,24 +50,32 @@ function topicSummary(records: TaskRecord[]) {
   return [...map.values()].sort((a, b) => (a.last < b.last ? 1 : -1));
 }
 
-/** Эцэг эхэд зориулсан тайлан: онош, нөхөх төлөвлөгөө, нэмэлт даалгаврын явц */
+const CODE_KEY = "etseg-eh-code";
+const isString = (v: unknown): v is string => typeof v === "string";
+
+/**
+ * Эцэг эхэд зориулсан тайлан: онош, нөхөх төлөвлөгөө, бүлгийн сорил, нэмэлт даалгаврын явц.
+ * Хоёр аргаар орно: багшаас ирсэн холбоос (?t=<токен>) эсвэл хүүхдийн сурагчийн код (энэ төхөөрөмжид хадгалагдана).
+ */
 export function ParentReport() {
   const token = useSearchParams().get("t")?.trim() ?? "";
-  const [result, setResult] = useState<{ token: string; report: Report | null; error: string } | null>(null);
+  const [code, setCode] = useLocalStorage<string>(CODE_KEY, "", isString);
+  const key = token ? `t:${token}` : code ? `c:${code}` : "";
+  const [result, setResult] = useState<{ key: string; report: Report | null; error: string } | null>(null);
 
   useEffect(() => {
-    if (!token) return;
+    if (!key) return;
     let alive = true;
-    fetchParentReport(token)
-      .then((report) => alive && setResult({ token, report, error: "" }))
-      .catch((e: Error) => alive && setResult({ token, report: null, error: e.message }));
+    (token ? fetchParentReport(token) : fetchParentReportByCode(code))
+      .then((report) => alive && setResult({ key, report, error: "" }))
+      .catch((e: Error) => alive && setResult({ key, report: null, error: e.message }));
     return () => {
       alive = false;
     };
-  }, [token]);
+  }, [key, token, code]);
 
-  if (!token) return <Notice title="Холбоос дутуу байна">Багшаас ирсэн холбоосыг бүтнээр нь нээнэ үү.</Notice>;
-  if (!result || result.token !== token)
+  if (!key) return <CodeForm onCode={setCode} />;
+  if (!result || result.key !== key)
     return (
       <p role="status" className="text-body text-s-sub">
         Тайланг ачаалж байна…
@@ -78,13 +90,65 @@ export function ParentReport() {
       </Notice>
     );
   if (!result.report)
-    return (
+    return token ? (
       <Notice title="Холбоос хүчингүй байна">
         Энэ холбоос шинэчлэгдсэн эсвэл буруу байна. Багшаасаа шинэ холбоос авна уу.
       </Notice>
+    ) : (
+      <div className="flex flex-col gap-6">
+        <Notice title="Код олдсонгүй">Хүүхдийнхээ сурагчийн кодыг шалгаад дахин оруулна уу.</Notice>
+        <CodeForm onCode={setCode} />
+      </div>
     );
 
-  return <ReportView r={result.report} />;
+  return (
+    <div className="flex flex-col gap-6">
+      <ReportView r={result.report} />
+      {!token && (
+        <Actions>
+          <Button variant="link" onClick={() => setCode("")}>
+            Өөр хүүхдийн кодоор харах
+          </Button>
+        </Actions>
+      )}
+    </div>
+  );
+}
+
+/** Хүүхдийн сурагчийн кодоор нэвтрэх */
+function CodeForm({ onCode }: { onCode: (c: string) => void }) {
+  const [value, setValue] = useState("");
+  const [error, setError] = useState("");
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const c = normalizeCode(value);
+    if (c.length !== 8) return setError("Код 8 тэмдэгттэй байна (жишээ нь: K7MP-Q2XA).");
+    onCode(c);
+  };
+  return (
+    <BracketCard accent className="flex max-w-xl flex-col gap-5 bg-s-raised">
+      <div className="flex flex-col gap-2">
+        <h2 className={h2}>Хүүхдийнхээ кодоор нэвтрэх</h2>
+        <p className="text-body leading-display text-s-sub">
+          Багшаас ирсэн холбоосоор эсвэл хүүхдийнхээ 8 тэмдэгттэй сурагчийн кодоор хүүхдийнхээ оношлох сорил, бүлгийн сорил, нэмэлт даалгаврын дүнг харна.
+          Код энэ төхөөрөмжид хадгалагдана.
+        </p>
+      </div>
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <Field label="Сурагчийн код">
+          <input
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="K7MP-Q2XA"
+            autoComplete="off"
+            className={cn(inputClass, "font-display text-title tracking-widest uppercase")}
+          />
+        </Field>
+        <FormError>{error}</FormError>
+        <Button type="submit">Тайлан харах</Button>
+      </form>
+    </BracketCard>
+  );
 }
 
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
@@ -119,6 +183,11 @@ function ReportView({ r }: { r: Report }) {
         <p className="text-eyebrow font-medium tracking-eyebrow uppercase text-accent">{r.cls} анги</p>
         <h2 className="font-display text-display leading-headline font-bold uppercase">{r.name}</h2>
         {lastDate && <p className="text-body text-s-sub">Сүүлд шинэчлэгдсэн: {lastDate}</p>}
+        {r.publicCode && (
+          <p className="text-body text-s-sub">
+            Нэгдсэн самбар дээрх код: <b className="font-mono tracking-wider text-s-fg">{r.publicCode}</b>
+          </p>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -127,6 +196,40 @@ function ReportView({ r }: { r: Report }) {
         <StatCard value={passedCount} label="Тэнцсэн даалгавар" />
         <StatCard value={avg === null ? "—" : `${avg}%`} label="Дундаж гүйцэтгэл" />
       </div>
+
+      {r.tests.length > 0 && (
+        <BracketCard className="flex min-w-0 flex-col gap-6">
+          <div className="flex flex-col gap-2">
+            <p className="text-eyebrow font-medium tracking-eyebrow uppercase text-accent">Бүлгийн сорил</p>
+            <h2 className={h2}>Сорилын дүн</h2>
+          </div>
+          <TableWrap>
+            <table className="w-full min-w-[32rem] border-collapse">
+              <thead>
+                <tr>
+                  {["Огноо", "Сорил", "Зөв", "Хувь"].map((x) => (
+                    <th key={x} className={th}>
+                      {x}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {[...r.tests].reverse().map((t) => (
+                  <tr key={t.created_at}>
+                    <td className={cn(td, "whitespace-nowrap")}>{t.created_at.slice(0, 10)}</td>
+                    <td className={td}>{t.title}</td>
+                    <td className={td}>
+                      {t.correct}/{t.total}
+                    </td>
+                    <td className={cn(td, "font-bold", TONE[statusOf(t.pct)].text)}>{t.pct}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        </BracketCard>
+      )}
 
       {/* 1. Онош ба нөхөх төлөвлөгөө */}
       <BracketCard accent className="flex flex-col gap-6 bg-s-bg p-6 sm:p-8">
