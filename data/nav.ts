@@ -1,4 +1,5 @@
 export type NavLink = { href: string; label: string };
+export type NavGroup = { label: string; links: NavLink[] };
 
 export const NAV_LINKS: NavLink[] = [
   { href: "/", label: "Нүүр" },
@@ -7,14 +8,22 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/onol", label: "Онол" },
   { href: "/tomyo", label: "Томьёо" },
   { href: "/soril", label: "Сорил өгөх" },
-  { href: "/hotsrogdol", label: "Хоцрогдлыг тооцох" },
-  { href: "/hamtyn-sambar", label: "Хамтын самбар" },
-  { href: "/daalgavar", label: "Даалгавартай ажиллах" },
-  { href: "/material", label: "Материалын сан" },
-  { href: "/interaktiv", label: "Интерактив даалгавар" },
-  { href: "/#courses", label: "Сургалтууд" },
-  { href: "/#tuvshin", label: "Ялгаатай даалгавар" },
+  { href: "/daalgavar", label: "Даалгавар" },
+  { href: "/interaktiv", label: "Интерактив" },
 ];
+
+/** Багшид зориулсан хэрэгслүүд — дэлгэц дээр "Багшид" доош унжих цэс, гар утсанд жагсаалтын төгсгөлд */
+export const NAV_TEACHER: NavGroup = {
+  label: "Багшид",
+  links: [
+    { href: "/hotsrogdol", label: "Хоцрогдлыг тооцох" },
+    { href: "/hamtyn-sambar", label: "Хамтын самбар" },
+    { href: "/material", label: "Материалын сан" },
+    { href: "/onol-6", label: "6-р ангийн онол" },
+    { href: "/#tuvshin", label: "Ялгаатай даалгавар" },
+    { href: "/#courses", label: "Сургалтууд" },
+  ],
+};
 
 export const SOCIAL_LINKS = [
   { label: "Facebook", icon: "/assets/facebook.svg", href: "#" },
