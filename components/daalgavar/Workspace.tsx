@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BracketCard } from "@/components/ui/BracketCard";
 import { Actions, Button } from "@/components/ui/Button";
 import { LEVELS } from "@/data/levels";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { mergeServerProgress } from "@/lib/archive";
+import { fetchParentReportByCode } from "@/lib/parent";
 import { submitTaskResult, type StudentProfile } from "@/lib/studentSession";
 import { cn } from "@/lib/cn";
 import {
@@ -57,6 +59,20 @@ type Props = {
  */
 export function Workspace({ sid, student, topicId, onTopic, addRecord, codeStudent }: Props) {
   const [store, setStore] = useLocalStorage<ProgressStore>("daalgavar-v1", EMPTY_PROGRESS, isProgressStore, onSaveError);
+  // Архив: кодоор нэвтэрсэн сурагчийн серверт хадгалсан даалгаврын дүнгээр явцыг сэргээнэ (өөр төхөөрөмжөөс орсон ч)
+  const code = !student ? (codeStudent?.code ?? null) : null;
+  useEffect(() => {
+    if (!code) return;
+    let live = true;
+    void fetchParentReportByCode(code)
+      .then((rep) => {
+        if (live && rep?.records.length) setStore((s) => mergeServerProgress(s, sid, rep.records));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [code, sid, setStore]);
   const topic = topicById(topicId);
   const tp = topicProgress(store, sid, topic.id);
 

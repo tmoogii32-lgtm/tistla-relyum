@@ -1,17 +1,31 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { mergeServerScores, type Scores } from "@/lib/archive";
+import { fetchStudentResults, useStudent } from "@/lib/studentSession";
 
-/* Бүлгийн сорилын дүн энэ төхөөрөмж дээр хадгалагдана: "анги-бүлэг" → хамгийн сайн, сүүлийн дүн */
-export type Score = { best: number; last: number; date: string; tries: number };
-export type Scores = Record<string, Score>;
+/* Бүлгийн сорилын дүн: "анги-бүлэг" → хамгийн сайн, сүүлийн дүн.
+   Төхөөрөмж дээр хадгалагдахаас гадна кодоор нэвтэрсэн сурагчийн серверт хадгалсан дүн (test_results) нэгтгэгдэнэ —
+   өөр утас, компьютерээс нэвтэрсэн ч дүн нь харагдана. */
+export type { Score, Scores } from "@/lib/archive";
 
 const isScores = (v: unknown): v is Scores => typeof v === "object" && v !== null && !Array.isArray(v);
 const EMPTY: Scores = {};
 
 export function useScores() {
   const [scores, setScores] = useLocalStorage<Scores>("angi-scores", EMPTY, isScores);
+  const code = useStudent()?.code ?? null;
+  useEffect(() => {
+    if (!code) return;
+    let live = true;
+    void fetchStudentResults().then((rs) => {
+      if (live && rs?.length) setScores((prev) => mergeServerScores(prev, rs));
+    });
+    return () => {
+      live = false;
+    };
+  }, [code, setScores]);
   const save = useCallback(
     (key: string, pct: number) =>
       setScores((prev) => {

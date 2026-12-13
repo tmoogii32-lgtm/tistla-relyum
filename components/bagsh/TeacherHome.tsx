@@ -5,6 +5,7 @@ import { AccountBar, LoginCard, NewPasswordCard } from "@/components/hotsrogdol/
 import { useTracker } from "@/components/hotsrogdol/useTracker";
 import { Actions, Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
+import { Analysis } from "./Analysis";
 import { ClassDashboard } from "./ClassDashboard";
 import { StudentManager } from "./StudentManager";
 import { useClassData } from "./useClassData";
@@ -19,7 +20,7 @@ const tab = (on: boolean) =>
 export function TeacherHome() {
   const { status, email, uid, isAdmin, recovery } = useTracker();
   const data = useClassData(status === "ready" ? uid : null, isAdmin);
-  const [view, setView] = useState<"dash" | "students" | "password">("dash");
+  const [view, setView] = useState<"dash" | "analysis" | "students" | "password">("dash");
 
   if (recovery) return <NewPasswordCard email={email} />;
   if (status === "loading") return <p className="text-body text-s-sub">Ачаалж байна…</p>;
@@ -33,6 +34,9 @@ export function TeacherHome() {
       <div role="tablist" aria-label="Багшийн хэсэг" className="flex flex-wrap gap-2 print:hidden">
         <button type="button" role="tab" aria-selected={view === "dash"} onClick={() => setView("dash")} className={tab(view === "dash")}>
           Дашбоард
+        </button>
+        <button type="button" role="tab" aria-selected={view === "analysis"} onClick={() => setView("analysis")} className={tab(view === "analysis")}>
+          Анализ
         </button>
         <button type="button" role="tab" aria-selected={view === "students"} onClick={() => setView("students")} className={tab(view === "students")}>
           Сурагчид, код
@@ -62,6 +66,9 @@ export function TeacherHome() {
       {data.status === "loading" && view !== "password" && <p className="text-body text-s-sub">Ачаалж байна…</p>}
       {data.status === "ready" && view === "dash" && (
         <ClassDashboard students={data.students} results={data.results} tasks={data.tasks} teachers={data.teachers} isAdmin={isAdmin} />
+      )}
+      {data.status === "ready" && view === "analysis" && (
+        <Analysis students={data.students} results={data.results} tasks={data.tasks} teachers={data.teachers} isAdmin={isAdmin} />
       )}
       {data.status === "ready" && view === "students" && (
         <StudentManager students={data.students} uid={uid} isAdmin={isAdmin} onChange={data.reload} />
